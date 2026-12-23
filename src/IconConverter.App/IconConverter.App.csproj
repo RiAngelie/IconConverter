@@ -1,0 +1,72 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>IconConverter.App</RootNamespace>
+    <AssemblyName>IconConverter.App</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <SelfContained>false</SelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!--
+      当前机器未安装 Visual Studio 的 UWP/Appx MSBuild 任务组件，默认的 MrtCore PRI 生成会失败。
+      关闭自动 PRI 生成后，在 GenerateMergedAppPri 目标中用 Microsoft.Windows.SDK.BuildTools 自带的
+      makepri.exe 生成合并后的 resources.pri。
+    -->
+    <EnableCoreMrtTooling>false</EnableCoreMrtTooling>
+    <!--
+      Visual Studio 构建时 VsInstallRoot 非空，但本机未安装 VC++ 工具。
+      Windows App SDK 的 GetVCInstallPath 目标会枚举不存在的 VC\Tools\MSVC 目录而报错。
+      预先提供非空值可跳过该探测；C# 项目不会实际使用这两个路径。
+    -->
+    <VCInstallPath32 Condition="'$(VCInstallPath32)' == ''">$(MSBuildProjectDirectory)\</VCInstallPath32>
+    <VCInstallPath64 Condition="'$(VCInstallPath64)' == ''">$(MSBuildProjectDirectory)\</VCInstallPath64>
+    <ApplicationIcon>gongkong.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="gongkong.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.260224002" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" />
+    <ProjectReference Include="..\IconConverter.Core\IconConverter.Core.csproj" />
+  </ItemGroup>
+
+  <Target Name="GenerateMergedAppPri" AfterTargets="CopyFilesToOutputDirectory">
+    <PropertyGroup>
+      <_AppPriWorkDir>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)apppri</_AppPriWorkDir>
+      <_AppPriStageDir>$(_AppPriWorkDir)\in</_AppPriStageDir>
+      <_AppPriOutDir>$(_AppPriWorkDir)\out</_AppPriOutDir>
+      <_AppPriConfig>$(_AppPriWorkDir)\priconfig.xml</_AppPriConfig>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_AppPriInput Include="$(TargetDir)*.xbf" />
+      <_AppPriInput Include="$(TargetDir)Microsoft.UI.Xaml.Controls.pri" Condition="Exists('$(TargetDir)Microsoft.UI.Xaml.Controls.pri')" />
+      <_AppPriInput Include="$(TargetDir)Microsoft.UI.pri" Condition="Exists('$(TargetDir)Microsoft.UI.pri')" />
+    </ItemGroup>
+
+    <RemoveDir Directories="$(_AppPriWorkDir)" />
+    <MakeDir Directories="$(_AppPriStageDir);$(_AppPriOutDir)" />
+    <Copy SourceFiles="@(_AppPriInput)" DestinationFolder="$(_AppPriStageDir)" />
+
+    <Exec Command="&quot;$(MakePriExeFullPath)&quot; createconfig /cf &quot;$(_AppPriConfig)&quot; /dq lang-en-US /o" StandardOutputImportance="low" />
+    <Exec Command="&quot;$(MakePriExeFullPath)&quot; new /pr &quot;$(_AppPriStageDir)&quot; /cf &quot;$(_AppPriConfig)&quot; /in &quot;$(AssemblyName)&quot; /of &quot;$(_AppPriOutDir)\resources.pri&quot; /o" StandardOutputImportance="low" />
+
+    <Copy SourceFiles="$(_AppPriOutDir)\resources.pri" DestinationFolder="$(TargetDir)" />
+    <ItemGroup>
+      <FileWrites Include="$(TargetDir)resources.pri" />
+    </ItemGroup>
+  </Target>
+
+</Project>
